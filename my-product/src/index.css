@@ -71,50 +71,23 @@ body {
 
 /* ------------------------------------------------------------------ */
 /* Signature: warranty status glow (three states)                      */
-/*   active   -> emerald, confident pulse                              */
-/*   expiring -> amber, quicker pulse (attention)                      */
+/*   active   -> emerald glow                                          */
+/*   expiring -> amber glow (attention)                               */
 /*   expired / none -> no glow (handled with a quiet border in markup) */
+/* A steady glow, not a pulse — present but calm.                      */
 /* ------------------------------------------------------------------ */
-@keyframes glow-active {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 1px rgba(16, 185, 129, 0.45),
-      0 0 14px 0 rgba(16, 185, 129, 0.22);
-    border-color: rgba(16, 185, 129, 0.6);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1px rgba(16, 185, 129, 0.9),
-      0 0 30px 5px rgba(16, 185, 129, 0.45);
-    border-color: rgba(52, 211, 153, 1);
-  }
-}
-
 .glow-active {
-  border-color: rgba(16, 185, 129, 0.6);
-  animation: glow-active 2.6s ease-in-out infinite;
-}
-
-@keyframes glow-expiring {
-  0%,
-  100% {
-    box-shadow:
-      0 0 0 1px rgba(245, 158, 11, 0.4),
-      0 0 12px 0 rgba(245, 158, 11, 0.18);
-    border-color: rgba(245, 158, 11, 0.5);
-  }
-  50% {
-    box-shadow:
-      0 0 0 1px rgba(245, 158, 11, 0.85),
-      0 0 24px 3px rgba(245, 158, 11, 0.42);
-    border-color: rgba(251, 191, 36, 0.95);
-  }
+  border-color: rgba(16, 185, 129, 0.7);
+  box-shadow:
+    0 0 0 1px rgba(16, 185, 129, 0.7),
+    0 0 20px 1px rgba(16, 185, 129, 0.38);
 }
 
 .glow-expiring {
-  border-color: rgba(245, 158, 11, 0.5);
-  animation: glow-expiring 2s ease-in-out infinite;
+  border-color: rgba(245, 158, 11, 0.65);
+  box-shadow:
+    0 0 0 1px rgba(245, 158, 11, 0.65),
+    0 0 18px 1px rgba(245, 158, 11, 0.34);
 }
 
 /* ------------------------------------------------------------------ */
@@ -179,18 +152,6 @@ body {
 
 /* Respect users who prefer less motion. */
 @media (prefers-reduced-motion: reduce) {
-  .glow-active {
-    animation: none;
-    box-shadow:
-      0 0 0 1px rgba(16, 185, 129, 0.85),
-      0 0 18px 2px rgba(16, 185, 129, 0.4);
-  }
-  .glow-expiring {
-    animation: none;
-    box-shadow:
-      0 0 0 1px rgba(245, 158, 11, 0.85),
-      0 0 16px 2px rgba(245, 158, 11, 0.36);
-  }
   .animate-fade-in,
   .animate-scale-in,
   .animate-rise,

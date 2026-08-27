@@ -373,7 +373,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
           {/* Price + date */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="pf-price" className={labelClass}>Price (USD)</label>
+              <label htmlFor="pf-price" className={labelClass}>Price (৳ BDT)</label>
               <input
                 id="pf-price"
                 type="number"

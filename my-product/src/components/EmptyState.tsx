@@ -25,7 +25,7 @@ export default function EmptyState({
         </h2>
         <p className="mt-2 max-w-sm text-sm text-white/55">
           Nothing in your vault matches{' '}
-          {query ? <span className="text-white/80">“{query}”</span> : 'your search'}.
+          {query ? <span className="text-white/80">“{query}”</span> : 'the current filter'}.
         </p>
         {onClear && (
           <button
@@ -33,7 +33,7 @@ export default function EmptyState({
             onClick={onClear}
             className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/12 px-5 py-2.5 text-sm font-medium text-white/80 transition hover:border-white/30 hover:text-white"
           >
-            Clear search
+            Reset view
           </button>
         )}
       </div>

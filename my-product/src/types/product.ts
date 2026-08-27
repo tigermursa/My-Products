@@ -23,6 +23,9 @@ export interface Product {
 
 export type SortOrder = 'newest' | 'oldest';
 
+/** Vault filters: all, has coverage, no coverage, owned a year or more. */
+export type FilterKey = 'all' | 'covered' | 'uncovered' | 'year';
+
 /** Payload for creating or updating a product (image already uploaded). */
 export interface ProductInput {
   name: string;

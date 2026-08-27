@@ -4,7 +4,7 @@ import {
   coverageStatus,
   formatDate,
   formatPrice,
-  timeAgoBadge,
+  timeOwnedCompact,
   type CoverageStatus,
 } from '../utils/time';
 import ProductImage from './ProductImage';
@@ -69,9 +69,16 @@ export default function ProductCard({ product, onOpen, onEdit, onDelete }: Props
         <ProductImage src={product.imageUrl} alt={product.name} />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent" />
 
-        {/* Time owned */}
-        <span className="tabular absolute right-2 top-2 rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur">
-          {timeAgoBadge(product.purchaseDate)}
+        {/* Time owned — the headline signal, highlighted so it reads first. */}
+        <span
+          title="How long you have owned this"
+          className="tabular absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-emerald-300/50 bg-emerald-500/25 px-2.5 py-1 text-sm font-bold text-emerald-50 shadow-lg shadow-emerald-500/25 backdrop-blur-md"
+        >
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+          {timeOwnedCompact(product.purchaseDate)}
         </span>
 
         {/* Actions — always shown on touch, hover/focus-reveal on desktop */}

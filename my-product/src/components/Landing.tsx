@@ -163,7 +163,7 @@ export default function Landing({ onGetStarted, onLogin }: Props) {
             <p className="font-display mt-4 text-base font-semibold text-white">
               Espresso machine
             </p>
-            <p className="tabular mt-1 text-lg font-bold text-emerald-300">$749.00</p>
+            <p className="tabular mt-1 text-lg font-bold text-emerald-300">৳749</p>
             <p className="mt-1 text-xs text-emerald-300/80">1 year 4 months left</p>
           </div>
 
@@ -180,7 +180,7 @@ export default function Landing({ onGetStarted, onLogin }: Props) {
             <p className="font-display mt-4 text-base font-semibold text-white">
               Laptop
             </p>
-            <p className="tabular mt-1 text-lg font-bold text-emerald-300">$1,299.00</p>
+            <p className="tabular mt-1 text-lg font-bold text-emerald-300">৳1,299</p>
             <p className="mt-1 text-xs text-amber-300/90">Expires in 18 days</p>
           </div>
 
@@ -197,7 +197,7 @@ export default function Landing({ onGetStarted, onLogin }: Props) {
             <p className="font-display mt-4 text-base font-semibold text-white">
               Smartphone
             </p>
-            <p className="tabular mt-1 text-lg font-bold text-emerald-300">$899.00</p>
+            <p className="tabular mt-1 text-lg font-bold text-emerald-300">৳899</p>
             <p className="mt-1 text-xs text-rose-300/90">Expired 2 months ago</p>
           </div>
 

@@ -1,10 +1,9 @@
 interface Props {
   value: string;
   onChange: (value: string) => void;
-  resultCount?: number;
 }
 
-export default function SearchBar({ value, onChange, resultCount }: Props) {
+export default function SearchBar({ value, onChange }: Props) {
   return (
     <div className="relative w-full">
       <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/35">
@@ -32,11 +31,6 @@ export default function SearchBar({ value, onChange, resultCount }: Props) {
             <path d="M18 6 6 18M6 6l12 12" />
           </svg>
         </button>
-      )}
-      {value && typeof resultCount === 'number' && (
-        <span className="pointer-events-none absolute -bottom-5 left-4 text-xs text-white/40">
-          {resultCount} {resultCount === 1 ? 'match' : 'matches'}
-        </span>
       )}
     </div>
   );

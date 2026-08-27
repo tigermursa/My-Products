@@ -1,8 +1,10 @@
 import jwt from 'jsonwebtoken';
 
-// Tokens live for a week; the client stores the token and sends it as a
-// Bearer credential on every request (see middleware/auth.ts).
+// A normal session lasts a week; "remember me" extends it to 30 days. The
+// client stores the token and sends it as a Bearer credential on every request
+// (see middleware/auth.ts).
 const EXPIRES_IN = '7d';
+const EXPIRES_IN_REMEMBER = '30d';
 
 function getSecret(): string {
   const secret = process.env.JWT_SECRET;
@@ -16,8 +18,10 @@ export interface TokenPayload {
   userId: string;
 }
 
-export function signToken(userId: string): string {
-  return jwt.sign({ userId }, getSecret(), { expiresIn: EXPIRES_IN });
+export function signToken(userId: string, remember = false): string {
+  return jwt.sign({ userId }, getSecret(), {
+    expiresIn: remember ? EXPIRES_IN_REMEMBER : EXPIRES_IN,
+  });
 }
 
 export function verifyToken(token: string): TokenPayload {

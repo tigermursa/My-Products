@@ -7,47 +7,61 @@ const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api';
 /* ------------------------------------------------------------------ */
 /* Token + user storage                                                */
 /*                                                                     */
-/* On login/register the API returns a JWT. We keep it in localStorage */
-/* so the session survives refreshes, and send it as a Bearer token on */
-/* every request. The cached user lets the UI render instantly before  */
-/* /auth/me confirms the session.                                      */
+/* On login/register the API returns a JWT. "Remember me" keeps it in  */
+/* localStorage (survives browser restarts); otherwise it goes in      */
+/* sessionStorage (cleared when the tab/browser closes). Either way we  */
+/* send it as a Bearer token on every request. The cached user lets the */
+/* UI render instantly before /auth/me confirms the session.           */
 /* ------------------------------------------------------------------ */
 
 const TOKEN_KEY = 'pv_token';
 const USER_KEY = 'pv_user';
 
-function safeGet(key: string): string | null {
+function availableStores(): Storage[] {
+  const list: Storage[] = [];
   try {
-    return localStorage.getItem(key);
+    list.push(window.localStorage);
   } catch {
-    return null; // storage unavailable (private mode, etc.)
+    /* storage unavailable (private mode, etc.) */
   }
-}
-
-function safeSet(key: string, value: string): void {
   try {
-    localStorage.setItem(key, value);
-  } catch {
-    /* ignore — token stays in memory for this tab */
-  }
-}
-
-function safeRemove(key: string): void {
-  try {
-    localStorage.removeItem(key);
+    list.push(window.sessionStorage);
   } catch {
     /* ignore */
   }
+  return list;
 }
 
-let authToken: string | null = safeGet(TOKEN_KEY);
+function readStored(key: string): string | null {
+  for (const store of availableStores()) {
+    try {
+      const value = store.getItem(key);
+      if (value !== null) return value;
+    } catch {
+      /* ignore */
+    }
+  }
+  return null;
+}
+
+function removeStored(key: string): void {
+  for (const store of availableStores()) {
+    try {
+      store.removeItem(key);
+    } catch {
+      /* ignore */
+    }
+  }
+}
+
+let authToken: string | null = readStored(TOKEN_KEY);
 
 export function hasToken(): boolean {
   return authToken !== null;
 }
 
 export function loadStoredUser(): User | null {
-  const raw = safeGet(USER_KEY);
+  const raw = readStored(USER_KEY);
   if (!raw) return null;
   try {
     return JSON.parse(raw) as User;
@@ -56,17 +70,25 @@ export function loadStoredUser(): User | null {
   }
 }
 
-function storeAuth(res: AuthResponse): AuthResponse {
+function storeAuth(res: AuthResponse, remember: boolean): AuthResponse {
   authToken = res.token;
-  safeSet(TOKEN_KEY, res.token);
-  safeSet(USER_KEY, JSON.stringify(res.user));
+  // Drop any copy in the other store, then write to the chosen one.
+  removeStored(TOKEN_KEY);
+  removeStored(USER_KEY);
+  try {
+    const target = remember ? window.localStorage : window.sessionStorage;
+    target.setItem(TOKEN_KEY, res.token);
+    target.setItem(USER_KEY, JSON.stringify(res.user));
+  } catch {
+    /* ignore — token stays in memory for this tab */
+  }
   return res;
 }
 
 export function clearAuth(): void {
   authToken = null;
-  safeRemove(TOKEN_KEY);
-  safeRemove(USER_KEY);
+  removeStored(TOKEN_KEY);
+  removeStored(USER_KEY);
 }
 
 /* ------------------------------------------------------------------ */
@@ -113,23 +135,51 @@ export function apiErrorMessage(err: unknown, fallback = 'Something went wrong.'
 /* Auth endpoints                                                      */
 /* ------------------------------------------------------------------ */
 
-export async function register(
-  name: string,
-  email: string,
-  password: string,
-): Promise<AuthResponse> {
-  const { data } = await api.post<AuthResponse>('/auth/register', { name, email, password });
-  return storeAuth(data);
+export interface RegisterInput {
+  name: string;
+  email: string;
+  password: string;
+  securityQuestion: string;
+  securityAnswer: string;
+  remember: boolean;
 }
 
-export async function login(email: string, password: string): Promise<AuthResponse> {
-  const { data } = await api.post<AuthResponse>('/auth/login', { email, password });
-  return storeAuth(data);
+export async function register(input: RegisterInput): Promise<AuthResponse> {
+  const { data } = await api.post<AuthResponse>('/auth/register', input);
+  return storeAuth(data, input.remember);
+}
+
+export async function login(
+  email: string,
+  password: string,
+  remember: boolean,
+): Promise<AuthResponse> {
+  const { data } = await api.post<AuthResponse>('/auth/login', { email, password, remember });
+  return storeAuth(data, remember);
 }
 
 export async function fetchMe(): Promise<User> {
   const { data } = await api.get<{ user: User }>('/auth/me');
   return data.user;
+}
+
+/** Step 1 of password recovery: look up the security question set for an email. */
+export async function fetchSecurityQuestion(email: string): Promise<string> {
+  const { data } = await api.post<{ question: string }>('/auth/forgot/question', { email });
+  return data.question;
+}
+
+export interface ResetInput {
+  email: string;
+  answer: string;
+  password: string;
+  remember: boolean;
+}
+
+/** Step 2 of password recovery: verify the answer, set a new password, sign in. */
+export async function resetPassword(input: ResetInput): Promise<AuthResponse> {
+  const { data } = await api.post<AuthResponse>('/auth/reset', input);
+  return storeAuth(data, input.remember);
 }
 
 /* ------------------------------------------------------------------ */
