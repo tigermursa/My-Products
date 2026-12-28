@@ -108,8 +108,13 @@ export default function ProductModal({ product, onClose, onEdit, onDelete }: Pro
         {/* Image */}
         <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-white/[0.02] md:aspect-auto md:w-[44%]">
           <ProductImage src={product.imageUrl} alt={product.name} variant="detail" />
-          <span className="tabular absolute left-3 top-3 inline-flex items-center gap-1 rounded-full border border-emerald-300/50 bg-emerald-500/25 px-2.5 py-1 text-sm font-bold text-emerald-50 shadow-lg shadow-emerald-500/25 backdrop-blur-md">
-            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/45 via-black/10 to-transparent" aria-hidden="true" />
+          <span
+            title={`Owned for ${activeDuration(product.purchaseDate)}`}
+            aria-label={`Owned for ${activeDuration(product.purchaseDate)}`}
+            className="tabular-nums absolute left-3 top-3 z-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-400/40 bg-slate-950/80 px-2.5 py-1 text-xs font-semibold text-emerald-300 shadow-lg ring-1 ring-black/30 backdrop-blur-md sm:text-sm"
+          >
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
               <path d="M12 7v5l3 2" />
             </svg>

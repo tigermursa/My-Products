@@ -23,4 +23,4 @@ export const coverageTone: Record<
 };
 
 /** Chip styling when an item has no coverage of a given kind. */
-export const noCoverageChip = 'border-white/10 bg-white/[0.03] text-white/40';
+export const noCoverageChip = 'border-white/15 bg-white/[0.04] text-slate-300';

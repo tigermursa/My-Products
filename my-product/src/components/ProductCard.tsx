@@ -1,6 +1,7 @@
 import { memo, type KeyboardEvent } from 'react';
 import type { Product } from '../types/product';
 import {
+  activeDuration,
   coverageStatus,
   formatDate,
   formatPrice,
@@ -58,6 +59,9 @@ function ProductCard({ product, onOpen, onEdit, onDelete, index = 0 }: Props) {
 
   const needsAttention = warranty && warranty.state !== 'active';
 
+  const ownedCompact = timeOwnedCompact(product.purchaseDate);
+  const ownedFull = activeDuration(product.purchaseDate);
+
   const handleKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -73,22 +77,29 @@ function ProductCard({ product, onOpen, onEdit, onDelete, index = 0 }: Props) {
       onKeyDown={handleKey}
       aria-label={`${product.name}. View details.`}
       style={{ animationDelay: `${Math.min(index, 11) * 40}ms` }}
-      className={`animate-rise group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-surface transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40 active:scale-[0.99] ${glow}`}
+      className={`animate-rise group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-surface transition duration-300 motion-safe:hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40 motion-safe:active:scale-[0.99] ${glow}`}
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-white/[0.02]">
         <ProductImage src={product.imageUrl} alt={product.name} />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent" />
+        {/* Scrims keep overlay controls readable on any photo (bright or dark). */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-black/45 via-black/10 to-transparent" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 to-transparent" aria-hidden="true" />
 
-        {/* Time owned — the headline signal, highlighted so it reads first. */}
+        {/*
+          Time owned — the headline signal. Dark glass pill (not a translucent
+          light fill) so it stays ≥4.5:1 over white/dark/busy photos alike;
+          distinct from the warranty glow below. Full duration in title/aria.
+        */}
         <span
-          title="How long you have owned this"
-          className="tabular absolute right-2 top-2 inline-flex items-center gap-1 rounded-full border border-emerald-300/50 bg-emerald-500/25 px-2.5 py-1 text-sm font-bold text-emerald-50 shadow-lg shadow-emerald-500/25 backdrop-blur-md"
+          title={`Owned for ${ownedFull}`}
+          aria-label={`Owned for ${ownedFull}`}
+          className="tabular-nums absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-emerald-400/40 bg-slate-950/80 px-2.5 py-1 text-xs font-semibold text-emerald-300 shadow-lg ring-1 ring-black/30 backdrop-blur-md sm:text-sm"
         >
-          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="9" />
             <path d="M12 7v5l3 2" />
           </svg>
-          {timeOwnedCompact(product.purchaseDate)}
+          {ownedCompact}
         </span>
 
         {/* Actions — always shown on touch, hover/focus-reveal on desktop */}
@@ -131,7 +142,7 @@ function ProductCard({ product, onOpen, onEdit, onDelete, index = 0 }: Props) {
           <span className="tabular text-lg font-bold text-emerald-300">
             {formatPrice(product.price)}
           </span>
-          <span className="tabular text-xs text-white/40">
+          <span className="tabular text-xs text-white/60">
             {formatDate(product.purchaseDate)}
           </span>
         </div>
