@@ -14,7 +14,8 @@ export default function SortToggle({ order, onToggle }: Props) {
       type="button"
       onClick={onToggle}
       aria-label={`Sorted by ${label}. Click to switch order.`}
-      className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-4 py-2 text-sm font-medium text-white/80 transition hover:border-white/25 hover:text-white"
+      aria-pressed={newest}
+      className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] min-h-11 px-4 py-2 text-sm font-medium text-white/80 transition hover:border-white/25 hover:text-white"
     >
       <svg
         viewBox="0 0 24 24"

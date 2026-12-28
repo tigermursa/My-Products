@@ -1,19 +1,24 @@
 import type { Request, Response, NextFunction } from 'express';
-import { verifyToken } from '../lib/tokens';
+import { verifyToken, readCookie, TOKEN_COOKIE } from '../lib/tokens';
+import { cookieAuthEnabled } from '../config/env';
 
 /**
- * Gate for authenticated routes.
- *
- * The client sends a JWT (issued by POST /auth/login or /auth/register) in the
- * `Authorization: Bearer <token>` header. We verify it and attach the user's id
- * to the request so downstream handlers can scope data to that user.
+ * Gate for authenticated routes. Accepts the JWT as a Bearer header (the
+ * existing client contract) or — when COOKIE_AUTH=true — from the httpOnly
+ * `pv_token` cookie issued alongside it.
  */
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const header = req.header('authorization') ?? '';
-  const [scheme, token] = header.split(' ');
+  const [scheme, bearerToken] = header.split(' ');
+  const token =
+    scheme === 'Bearer' && bearerToken
+      ? bearerToken
+      : cookieAuthEnabled()
+        ? readCookie(req, TOKEN_COOKIE)
+        : null;
 
-  if (scheme !== 'Bearer' || !token) {
-    res.status(401).json({ error: 'Sign in to continue.' });
+  if (!token) {
+    res.status(401).json({ message: 'Sign in to continue.' });
     return;
   }
 
@@ -22,6 +27,6 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     req.userId = userId;
     next();
   } catch {
-    res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
+    res.status(401).json({ message: 'Your session has expired. Please sign in again.' });
   }
 }

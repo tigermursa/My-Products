@@ -28,6 +28,11 @@ const productSchema = new Schema(
   { timestamps: true, versionKey: false },
 );
 
+// List order (purchaseDate desc, then createdAt) and name search, both
+// always scoped by owner.
+productSchema.index({ owner: 1, purchaseDate: -1, createdAt: -1 });
+productSchema.index({ owner: 1, name: 1 });
+
 export type ProductDoc = InferSchemaType<typeof productSchema>;
 
 const Product = model('Product', productSchema);

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useDialogA11y } from './useDialogA11y';
 
 interface Props {
   title: string;
@@ -27,6 +28,8 @@ export default function ConfirmDialog({
   onCancel,
 }: Props) {
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(panelRef);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -50,6 +53,7 @@ export default function ConfirmDialog({
         onClick={() => !busy && onCancel()}
       />
       <div
+        ref={panelRef}
         role="alertdialog"
         aria-modal="true"
         aria-label={title}

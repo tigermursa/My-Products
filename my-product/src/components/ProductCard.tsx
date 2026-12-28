@@ -1,4 +1,4 @@
-import type { KeyboardEvent } from 'react';
+import { memo, type KeyboardEvent } from 'react';
 import type { Product } from '../types/product';
 import {
   coverageStatus,
@@ -15,7 +15,15 @@ interface Props {
   onOpen: (product: Product) => void;
   onEdit: (product: Product) => void;
   onDelete: (product: Product) => void;
+  /** Entrance stagger — grid passes the index (number props keep memo effective). */
+  index?: number;
 }
+
+const STATE_LABEL: Record<CoverageStatus['state'], string> = {
+  active: 'Active',
+  expiring: 'Expiring soon',
+  expired: 'Expired',
+};
 
 function CoverageChip({ label, status }: { label: string; status: CoverageStatus | null }) {
   if (!status) {
@@ -32,12 +40,13 @@ function CoverageChip({ label, status }: { label: string; status: CoverageStatus
       className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[0.7rem] font-medium ${tone.chip}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${tone.dot}`} aria-hidden="true" />
-      {label}
+      {/* Text label, not colour-only: "Warranty · Expired" */}
+      {label} · {STATE_LABEL[status.state]}
     </span>
   );
 }
 
-export default function ProductCard({ product, onOpen, onEdit, onDelete }: Props) {
+function ProductCard({ product, onOpen, onEdit, onDelete, index = 0 }: Props) {
   const warranty = coverageStatus(product.purchaseDate, product.warranty);
   const guarantee = coverageStatus(product.purchaseDate, product.guarantee);
 
@@ -63,7 +72,8 @@ export default function ProductCard({ product, onOpen, onEdit, onDelete }: Props
       onClick={() => onOpen(product)}
       onKeyDown={handleKey}
       aria-label={`${product.name}. View details.`}
-      className={`group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-surface transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40 ${glow}`}
+      style={{ animationDelay: `${Math.min(index, 11) * 40}ms` }}
+      className={`animate-rise group relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border bg-surface transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-black/40 active:scale-[0.99] ${glow}`}
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-white/[0.02]">
         <ProductImage src={product.imageUrl} alt={product.name} />
@@ -90,7 +100,7 @@ export default function ProductCard({ product, onOpen, onEdit, onDelete }: Props
               e.stopPropagation();
               onEdit(product);
             }}
-            className="grid h-8 w-8 place-items-center rounded-full border border-white/15 bg-black/55 text-white/80 backdrop-blur transition hover:bg-black/70 hover:text-white"
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/55 text-white/80 backdrop-blur transition hover:bg-black/70 hover:text-white"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M12 20h9" />
@@ -104,7 +114,7 @@ export default function ProductCard({ product, onOpen, onEdit, onDelete }: Props
               e.stopPropagation();
               onDelete(product);
             }}
-            className="grid h-8 w-8 place-items-center rounded-full border border-white/15 bg-black/55 text-white/80 backdrop-blur transition hover:bg-rose-500/80 hover:text-white"
+            className="grid h-11 w-11 place-items-center rounded-full border border-white/15 bg-black/55 text-white/80 backdrop-blur transition hover:bg-rose-500/80 hover:text-white"
           >
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M18 6 6 18M6 6l12 12" />
@@ -140,3 +150,5 @@ export default function ProductCard({ product, onOpen, onEdit, onDelete }: Props
     </div>
   );
 }
+
+export default memo(ProductCard);

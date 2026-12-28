@@ -1,8 +1,11 @@
 import { useState } from 'react';
+import { cardSrcSet, cloudinaryUrl, type ImageVariant } from '../utils/image';
 
 interface ProductImageProps {
   src?: string | null;
   alt: string;
+  /** 'card' requests a 400w Cloudinary variant; 'detail' a 1200w one. */
+  variant?: ImageVariant;
 }
 
 /**
@@ -10,16 +13,21 @@ interface ProductImageProps {
  * it loads; otherwise (or on error) renders a placeholder so cards with no
  * photo still look intentional. Always fills its (sized) parent.
  */
-export default function ProductImage({ src, alt }: ProductImageProps) {
+export default function ProductImage({ src, alt, variant = 'card' }: ProductImageProps) {
   const [failed, setFailed] = useState(false);
   const hasImage = Boolean(src && src.trim()) && !failed;
 
   if (hasImage) {
     return (
       <img
-        src={src ?? undefined}
+        src={cloudinaryUrl(src, variant)}
+        srcSet={variant === 'card' ? cardSrcSet(src) : undefined}
+        sizes={variant === 'card' ? '(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 25vw' : '1200px'}
         alt={alt}
-        loading="lazy"
+        width={variant === 'card' ? 400 : 1200}
+        height={variant === 'card' ? 300 : 900}
+        loading={variant === 'card' ? 'lazy' : 'eager'}
+        decoding="async"
         onError={() => setFailed(true)}
         className="h-full w-full object-cover"
       />

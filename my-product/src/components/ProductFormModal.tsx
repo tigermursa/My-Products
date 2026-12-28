@@ -16,11 +16,15 @@ import {
 import type { Duration, Product, ProductInput } from '../types/product';
 import { toDateInputValue, todayInputValue } from '../utils/time';
 import ProductImage from './ProductImage';
+import { useDialogA11y } from './useDialogA11y';
 
 interface Props {
   product: Product | null;
   onClose: () => void;
   onSaved: (product: Product) => void;
+  /** Optimistic edit: show the new values immediately; reverted on failure. */
+  onOptimistic?: (product: Product) => void;
+  onRevert?: (product: Product) => void;
 }
 
 interface DurationField {
@@ -30,7 +34,8 @@ interface DurationField {
   days: string;
 }
 
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 const fieldClass =
   'w-full rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm text-white placeholder:text-white/30 outline-none transition focus:border-emerald-400/60 focus:bg-white/[0.05]';
@@ -60,11 +65,13 @@ function DurationFields({
   hint,
   value,
   onChange,
+  error,
 }: {
   label: string;
   hint: string;
   value: DurationField;
   onChange: (next: DurationField) => void;
+  error?: string;
 }) {
   const set = (patch: Partial<DurationField>) => onChange({ ...value, ...patch });
   const parts: Array<{ key: 'years' | 'months' | 'days'; label: string }> = [
@@ -104,6 +111,10 @@ function DurationFields({
         </button>
       </div>
 
+      {error && (
+        <p className="mt-2 text-xs text-rose-300" role="alert">{error}</p>
+      )}
+
       {value.on && (
         <div className="animate-fade-in mt-3.5 grid grid-cols-3 gap-2">
           {parts.map((part) => (
@@ -114,6 +125,7 @@ function DurationFields({
               <input
                 type="number"
                 min="0"
+                max={part.key === 'years' ? 50 : part.key === 'months' ? 600 : 18250}
                 inputMode="numeric"
                 value={value[part.key]}
                 onChange={(e) =>
@@ -130,9 +142,11 @@ function DurationFields({
   );
 }
 
-export default function ProductFormModal({ product, onClose, onSaved }: Props) {
+export default function ProductFormModal({ product, onClose, onSaved, onOptimistic, onRevert }: Props) {
   const editing = Boolean(product);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(panelRef);
 
   const [name, setName] = useState(product?.name ?? '');
   const [price, setPrice] = useState(product ? String(product.price) : '');
@@ -151,6 +165,15 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
   const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  const setFieldError = (key: string, message: string | undefined) =>
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[key] = message;
+      else delete next[key];
+      return next;
+    });
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -171,12 +194,12 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
 
   const acceptFile = useCallback((next: File | null) => {
     if (!next) return;
-    if (!next.type.startsWith('image/')) {
-      setError('Please choose an image file.');
+    if (!ALLOWED_IMAGE_TYPES.includes(next.type)) {
+      setError('Please choose a JPEG, PNG, or WebP image.');
       return;
     }
     if (next.size > MAX_IMAGE_BYTES) {
-      setError('Image must be under 8 MB.');
+      setError('Image must be under 5 MB.');
       return;
     }
     setError(null);
@@ -205,26 +228,43 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
     setError(null);
 
     const trimmedName = name.trim();
-    if (!trimmedName) {
-      setError('Enter a product name.');
-      return;
-    }
     const priceNum = Number(price);
+    const nextErrors: Record<string, string> = {};
+    if (!trimmedName) nextErrors.name = 'Enter a product name.';
+    else if (trimmedName.length > 200) nextErrors.name = 'Name must be 200 characters or fewer.';
     if (price.trim() === '' || Number.isNaN(priceNum) || priceNum < 0) {
-      setError('Enter a valid price.');
-      return;
+      nextErrors.price = 'Enter a valid price (0 or more).';
     }
-    if (!purchaseDate) {
-      setError('Choose the purchase date.');
-      return;
-    }
+    if (!purchaseDate) nextErrors.purchaseDate = 'Choose the purchase date.';
+    else if (purchaseDate > todayInputValue()) nextErrors.purchaseDate = 'Date cannot be in the future.';
     if (warranty.on && !buildDuration(warranty)) {
-      setError('Enter a warranty length, or turn the warranty off.');
-      return;
+      nextErrors.warranty = 'Enter a warranty length, or turn the warranty off.';
     }
     if (guarantee.on && !buildDuration(guarantee)) {
-      setError('Enter a guarantee length, or turn the guarantee off.');
-      return;
+      nextErrors.guarantee = 'Enter a guarantee length, or turn the guarantee off.';
+    }
+    for (const [key, field] of [['warranty', warranty], ['guarantee', guarantee]] as const) {
+      if (!field.on || nextErrors[key]) continue;
+      if (Number(field.years) > 50 || Number(field.months) > 600 || Number(field.days) > 18250) {
+        nextErrors[key] = 'Coverage is too long — check the years/months/days.';
+      }
+    }
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    // Optimistic edit for existing products (reverted below on failure).
+    let optimisticSent = false;
+    if (product && onOptimistic) {
+      onOptimistic({
+        ...product,
+        name: trimmedName,
+        price: priceNum,
+        purchaseDate: new Date(purchaseDate).toISOString(),
+        warranty: buildDuration(warranty),
+        guarantee: buildDuration(guarantee),
+        imageUrl: preview ?? existingImageUrl,
+      });
+      optimisticSent = true;
     }
 
     setSubmitting(true);
@@ -248,6 +288,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
       onSaved(saved);
       onClose();
     } catch (err) {
+      if (optimisticSent && product) onRevert?.(product);
       setError(apiErrorMessage(err, 'Could not save the product.'));
       setSubmitting(false);
     }
@@ -260,6 +301,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
         onClick={onClose}
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={editing ? 'Edit product' : 'Add product'}
@@ -288,7 +330,7 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               className="hidden"
               onChange={(e) => acceptFile(e.target.files?.[0] ?? null)}
             />
@@ -363,11 +405,17 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
             <input
               id="pf-name"
               type="text"
+              maxLength={200}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); setFieldError('name', undefined); }}
               placeholder="e.g. Sony WH-1000XM5 headphones"
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={fieldErrors.name ? 'pf-name-error' : undefined}
               className={fieldClass}
             />
+            {fieldErrors.name && (
+              <p id="pf-name-error" className="mt-1 text-xs text-rose-300" role="alert">{fieldErrors.name}</p>
+            )}
           </div>
 
           {/* Price + date */}
@@ -381,10 +429,15 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
                 step="0.01"
                 inputMode="decimal"
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                onChange={(e) => { setPrice(e.target.value); setFieldError('price', undefined); }}
                 placeholder="0.00"
+                aria-invalid={Boolean(fieldErrors.price)}
+                aria-describedby={fieldErrors.price ? 'pf-price-error' : undefined}
                 className={`tabular ${fieldClass}`}
               />
+              {fieldErrors.price && (
+                <p id="pf-price-error" className="mt-1 text-xs text-rose-300" role="alert">{fieldErrors.price}</p>
+              )}
             </div>
             <div>
               <label htmlFor="pf-date" className={labelClass}>Purchase date</label>
@@ -393,9 +446,14 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
                 type="date"
                 max={todayInputValue()}
                 value={purchaseDate}
-                onChange={(e) => setPurchaseDate(e.target.value)}
+                onChange={(e) => { setPurchaseDate(e.target.value); setFieldError('purchaseDate', undefined); }}
+                aria-invalid={Boolean(fieldErrors.purchaseDate)}
+                aria-describedby={fieldErrors.purchaseDate ? 'pf-date-error' : undefined}
                 className={`tabular ${fieldClass}`}
               />
+              {fieldErrors.purchaseDate && (
+                <p id="pf-date-error" className="mt-1 text-xs text-rose-300" role="alert">{fieldErrors.purchaseDate}</p>
+              )}
             </div>
           </div>
 
@@ -405,13 +463,15 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
               label="Warranty"
               hint="How long the manufacturer covers repairs."
               value={warranty}
-              onChange={setWarranty}
+              onChange={(v) => { setWarranty(v); setFieldError('warranty', undefined); }}
+              error={fieldErrors.warranty}
             />
             <DurationFields
               label="Guarantee"
               hint="Any satisfaction or money-back guarantee."
               value={guarantee}
-              onChange={setGuarantee}
+              onChange={(v) => { setGuarantee(v); setFieldError('guarantee', undefined); }}
+              error={fieldErrors.guarantee}
             />
           </div>
 
@@ -432,13 +492,14 @@ export default function ProductFormModal({ product, onClose, onSaved }: Props) {
             <button
               type="submit"
               disabled={submitting}
-              className="flex-1 rounded-xl bg-emerald-500 py-2.5 text-sm font-semibold text-[#04120c] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-500 py-2.5 text-sm font-semibold text-[#04120c] transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              {submitting
-                ? 'Saving…'
-                : editing
-                  ? 'Save changes'
-                  : 'Add product'}
+              {submitting && (
+                <svg viewBox="0 0 24 24" className="h-4 w-4 animate-spin" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+                  <path d="M21 12a9 9 0 1 1-6.22-8.56" strokeLinecap="round" />
+                </svg>
+              )}
+              {submitting ? 'Saving…' : editing ? 'Save changes' : 'Add product'}
             </button>
           </div>
         </form>

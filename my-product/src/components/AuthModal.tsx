@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useDialogA11y } from './useDialogA11y';
 import toast from 'react-hot-toast';
 import {
   apiErrorMessage,
@@ -33,6 +34,8 @@ const labelClass = 'mb-1.5 block text-xs font-medium text-white/60';
 const labelBare = 'text-xs font-medium text-white/60';
 
 export default function AuthModal({ initialMode = 'login', onClose, onAuthed }: Props) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(panelRef);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -98,8 +101,8 @@ export default function AuthModal({ initialMode = 'login', onClose, onAuthed }: 
       setError('Answer your security question.');
       return;
     }
-    if (password.length < 6) {
-      setError('New password must be at least 6 characters.');
+    if (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
+      setError('New password must be 8+ characters with a letter and a number.');
       return;
     }
 
@@ -136,8 +139,12 @@ export default function AuthModal({ initialMode = 'login', onClose, onAuthed }: 
       setError('Enter your email address.');
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (isRegister && (password.length < 8 || !/[a-zA-Z]/.test(password) || !/\d/.test(password))) {
+      setError('Password must be 8+ characters with at least one letter and one number.');
+      return;
+    }
+    if (!isRegister && !password) {
+      setError('Enter your password.');
       return;
     }
     if (isRegister && securityAnswer.trim().length < 2) {
@@ -204,6 +211,7 @@ export default function AuthModal({ initialMode = 'login', onClose, onAuthed }: 
         onClick={onClose}
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={heading}
@@ -307,7 +315,7 @@ export default function AuthModal({ initialMode = 'login', onClose, onAuthed }: 
                 autoComplete={isRegister ? 'new-password' : 'current-password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={isRegister ? 'At least 6 characters' : '••••••••'}
+                placeholder={isRegister ? '8+ characters, a letter and a number' : '••••••••'}
                 className={fieldClass}
               />
             </div>
@@ -376,7 +384,7 @@ export default function AuthModal({ initialMode = 'login', onClose, onAuthed }: 
                   autoComplete="new-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 6 characters"
+                  placeholder="8+ characters, a letter and a number"
                   className={fieldClass}
                 />
               </div>

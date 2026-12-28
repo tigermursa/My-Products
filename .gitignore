@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+
+# Environment
+.env
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS / editor
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea
+# NOTE: package.json / package-lock.json / tsconfig.json / .env.example are
+# intentionally NOT ignored — they must be committed for a fresh clone to build.
+

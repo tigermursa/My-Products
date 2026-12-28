@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useDialogA11y } from './useDialogA11y';
 import type { Duration, Product } from '../types/product';
 import {
   activeDuration,
@@ -60,6 +61,8 @@ function CoverageBlock({
 }
 
 export default function ProductModal({ product, onClose, onEdit, onDelete }: Props) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  useDialogA11y(panelRef);
   useEffect(() => {
     if (!product) return;
     const onKey = (event: KeyboardEvent) => {
@@ -85,6 +88,7 @@ export default function ProductModal({ product, onClose, onEdit, onDelete }: Pro
         onClick={onClose}
       />
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={product.name}
@@ -103,7 +107,7 @@ export default function ProductModal({ product, onClose, onEdit, onDelete }: Pro
 
         {/* Image */}
         <div className="relative aspect-[4/3] w-full shrink-0 overflow-hidden bg-white/[0.02] md:aspect-auto md:w-[44%]">
-          <ProductImage src={product.imageUrl} alt={product.name} />
+          <ProductImage src={product.imageUrl} alt={product.name} variant="detail" />
           <span className="tabular absolute left-3 top-3 inline-flex items-center gap-1 rounded-full border border-emerald-300/50 bg-emerald-500/25 px-2.5 py-1 text-sm font-bold text-emerald-50 shadow-lg shadow-emerald-500/25 backdrop-blur-md">
             <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />

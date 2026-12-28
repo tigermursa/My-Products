@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import {
   apiErrorMessage,
@@ -6,6 +6,7 @@ import {
   deleteProduct,
   fetchMe,
   fetchProducts,
+  apiLogout,
   hasToken,
   loadStoredUser,
   setUnauthorizedHandler,
@@ -14,10 +15,26 @@ import type { User } from "./types/auth";
 import type { FilterKey, Product, SortOrder } from "./types/product";
 import { daysSince, isCoverage } from "./utils/time";
 import Landing from "./components/Landing";
-import AuthModal from "./components/AuthModal";
+/* Auth modal also loads on demand (landing stays eager). */
+const AuthModal = lazy(() => import("./components/AuthModal").then((m) => ({ default: m.default })));
 import ProductGrid from "./components/ProductGrid";
-import ProductModal from "./components/ProductModal";
-import ProductFormModal from "./components/ProductFormModal";
+/* Heavy modals load on demand instead of bloating the initial bundle. */
+const ProductModal = lazy(() => import("./components/ProductModal"));
+const ProductFormModal = lazy(() => import("./components/ProductFormModal"));
+
+function ModalFallback() {
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4" aria-hidden="true">
+      <div className="absolute inset-0 bg-black/75 backdrop-blur-sm" />
+      <div className="relative w-full max-w-lg animate-pulse rounded-3xl border border-white/10 bg-surface p-6">
+        <div className="h-5 w-1/3 rounded bg-white/10" />
+        <div className="mt-4 h-10 rounded bg-white/5" />
+        <div className="mt-3 h-10 rounded bg-white/5" />
+        <div className="mt-5 h-10 w-1/2 rounded bg-white/10" />
+      </div>
+    </div>
+  );
+}
 import ConfirmDialog from "./components/ConfirmDialog";
 import SortToggle from "./components/SortToggle";
 import FilterMenu from "./components/FilterMenu";
@@ -83,6 +100,14 @@ export default function App() {
   const [sortOrder, setSortOrder] = useState<SortOrder>("newest");
   const [filter, setFilter] = useState<FilterKey>("all");
   const [query, setQuery] = useState("");
+  /* Debounced query drives filtering so typing doesn't re-render the grid
+     (or fire requests) on every keystroke. */
+  const [debouncedQuery, setDebouncedQuery] = useState("");
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebouncedQuery(query), 250);
+    return () => window.clearTimeout(id);
+  }, [query]);
+  const loadAbortRef = useRef<AbortController | null>(null);
 
   const [selected, setSelected] = useState<Product | null>(null);
   const [formState, setFormState] = useState<FormState>(null);
@@ -91,14 +116,18 @@ export default function App() {
   const [deleting, setDeleting] = useState(false);
 
   const loadProducts = useCallback(async () => {
+    loadAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadAbortRef.current = controller;
     setLoading(true);
     setError(null);
     try {
-      setProducts(await fetchProducts());
+      setProducts(await fetchProducts(controller.signal));
     } catch (err) {
+      if (controller.signal.aborted) return; // superseded by a newer load
       setError(apiErrorMessage(err, "Could not load your products."));
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, []);
 
@@ -145,11 +174,11 @@ export default function App() {
 
   /* Text search first — filter counts and the grid both build on this. */
   const searched = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = debouncedQuery.trim().toLowerCase();
     return q
       ? products.filter((product) => product.name.toLowerCase().includes(q))
       : products;
-  }, [products, query]);
+  }, [products, debouncedQuery]);
 
   const counts = useMemo<Record<FilterKey, number>>(() => {
     const c: Record<FilterKey, number> = {
@@ -193,6 +222,7 @@ export default function App() {
   );
 
   const handleLogout = useCallback(() => {
+    void apiLogout();
     clearAuth();
     setUser(null);
     setProducts([]);
@@ -226,25 +256,35 @@ export default function App() {
     setConfirmTarget(product);
   }, []);
 
+  /* Optimistic delete: remove instantly, revert with a toast on failure. */
   const performDelete = useCallback(async () => {
     if (!confirmTarget) return;
+    const target = confirmTarget;
+    const previousProducts = products;
+    const previousSelected = selected;
     setDeleting(true);
+    setConfirmTarget(null);
+    setProducts((prev) => prev.filter((item) => item._id !== target._id));
+    setSelected((current) =>
+      current && current._id === target._id ? null : current,
+    );
     try {
-      await deleteProduct(confirmTarget._id);
-      setProducts((prev) =>
-        prev.filter((item) => item._id !== confirmTarget._id),
-      );
-      setSelected((current) =>
-        current && current._id === confirmTarget._id ? null : current,
-      );
-      toast.success("Product deleted.");
-      setConfirmTarget(null);
+      await deleteProduct(target._id);
+      toast.success("Product deleted.", { id: `delete-${target._id}` });
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not delete the product."));
+      setProducts(previousProducts);
+      setSelected(previousSelected);
+      toast.error(apiErrorMessage(err, "Could not delete the product."), {
+        id: `delete-${target._id}`,
+      });
     } finally {
       setDeleting(false);
     }
-  }, [confirmTarget]);
+  }, [confirmTarget, products, selected]);
+
+  const toggleSort = useCallback(() => {
+    setSortOrder((order) => (order === "newest" ? "oldest" : "newest"));
+  }, []);
 
   const resetView = useCallback(() => {
     setQuery("");
@@ -268,19 +308,21 @@ export default function App() {
   /* ---- Logged out: landing ------------------------------------------ */
   if (!user) {
     return (
-      <>
+      <div className="animate-fade-in">
         <Landing
           onGetStarted={() => setAuthState({ mode: "register" })}
           onLogin={() => setAuthState({ mode: "login" })}
         />
         {authState && (
-          <AuthModal
-            initialMode={authState.mode}
-            onClose={() => setAuthState(null)}
-            onAuthed={handleAuthed}
-          />
+          <Suspense fallback={null}>
+            <AuthModal
+              initialMode={authState.mode}
+              onClose={() => setAuthState(null)}
+              onAuthed={handleAuthed}
+            />
+          </Suspense>
         )}
-      </>
+      </div>
     );
   }
 
@@ -298,7 +340,7 @@ export default function App() {
     subtitle = `${products.length} ${products.length === 1 ? "item" : "items"} tracked`;
 
   return (
-    <div className="min-h-screen">
+    <div className="animate-fade-in min-h-screen">
       <header className="sticky top-0 z-30 border-b border-white/5 bg-void/80 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-8">
           <div className="flex items-center gap-2.5">
@@ -342,7 +384,11 @@ export default function App() {
             {/* Controls — one calm row: search, then filter + sort. */}
             <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center">
               <div className="sm:max-w-sm sm:flex-1">
-                <SearchBar value={query} onChange={setQuery} />
+                <SearchBar
+                  value={query}
+                  onChange={setQuery}
+                  pending={query !== debouncedQuery}
+                />
               </div>
               <div className="flex items-center gap-2 sm:ml-auto">
                 <FilterMenu
@@ -350,14 +396,7 @@ export default function App() {
                   counts={counts}
                   onChange={setFilter}
                 />
-                <SortToggle
-                  order={sortOrder}
-                  onToggle={() =>
-                    setSortOrder((order) =>
-                      order === "newest" ? "oldest" : "newest",
-                    )
-                  }
-                />
+                <SortToggle order={sortOrder} onToggle={toggleSort} />
               </div>
             </div>
           </>
@@ -402,19 +441,25 @@ export default function App() {
 
       <AddProductButton onClick={() => setFormState({ product: null })} />
 
-      <ProductModal
-        product={selected}
-        onClose={() => setSelected(null)}
-        onEdit={openEdit}
-        onDelete={requestDelete}
-      />
+      <Suspense fallback={null}>
+        <ProductModal
+          product={selected}
+          onClose={() => setSelected(null)}
+          onEdit={openEdit}
+          onDelete={requestDelete}
+        />
+      </Suspense>
 
       {formState && (
-        <ProductFormModal
-          product={formState.product}
-          onClose={() => setFormState(null)}
-          onSaved={handleSaved}
-        />
+        <Suspense fallback={<ModalFallback />}>
+          <ProductFormModal
+            product={formState.product}
+            onClose={() => setFormState(null)}
+            onSaved={handleSaved}
+            onOptimistic={handleSaved}
+            onRevert={handleSaved}
+          />
+        </Suspense>
       )}
 
       {confirmTarget && (

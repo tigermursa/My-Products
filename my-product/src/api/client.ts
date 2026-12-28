@@ -125,8 +125,8 @@ api.interceptors.response.use(
 /** Pull a friendly message out of an unknown error (Axios or otherwise). */
 export function apiErrorMessage(err: unknown, fallback = 'Something went wrong.'): string {
   if (isAxiosError(err)) {
-    const data = err.response?.data as { error?: string } | undefined;
-    return data?.error ?? err.message ?? fallback;
+    const data = err.response?.data as { message?: string; error?: string } | undefined;
+    return data?.message ?? data?.error ?? err.message ?? fallback;
   }
   return err instanceof Error ? err.message : fallback;
 }
@@ -186,9 +186,18 @@ export async function resetPassword(input: ResetInput): Promise<AuthResponse> {
 /* Product endpoints                                                   */
 /* ------------------------------------------------------------------ */
 
-export async function fetchProducts(): Promise<Product[]> {
-  const { data } = await api.get<Product[]>('/products');
+export async function fetchProducts(signal?: AbortSignal): Promise<Product[]> {
+  const { data } = await api.get<Product[]>('/products', { signal });
   return data;
+}
+
+/** Best-effort server-side cookie clear (no-op when cookie auth is off). */
+export async function apiLogout(): Promise<void> {
+  try {
+    await api.post('/auth/logout');
+  } catch {
+    /* Bearer token is discarded client-side regardless */
+  }
 }
 
 export async function uploadImage(file: File): Promise<string> {
